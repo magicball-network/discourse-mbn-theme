@@ -1,30 +1,43 @@
 import { setOwner } from '@ember/owner';
 import { withPluginApi } from 'discourse/lib/plugin-api';
+import { schedule } from "@ember/runloop";
 
 const PLUGIN_ID = 'mbn-theme';
 const WALLPAPER_KEY = 'mbn_theme_wallpaper';
 
 class MbnThemeWallpaper {
+	WALLPAPER_DEFAULT = {
+		wallpaper: null,
+		alpha: null,
+		contentAlpha: null,
+		onMobile: false
+	}
+
 	api;
 	styleRoot;
 	wallpaperPreviewed = false;
+	wallpaper = {...this.WALLPAPER_DEFAULT};
 
 	constructor(owner, api) {
 		setOwner(this, owner);
 		this.api = api;
 		this.styleRoot = document.body.parentElement.style;
-		this.mobileView = api.container.lookup("site:main").mobileView;
-		this.loadLocalStorage();
+		this.site = api.container.lookup("service:site");
+		this.initialized = false;
 
+		schedule("actions", () => {
+			if (!this.initialized) {
+				this.initialized = true;
+				this.updateWallpaper();
+			}
+		});
+		
 		let user = api.getCurrentUser();
 		if (user) {
+			this.loadLocalStorage();
 			this.loadUserSettings(user);
-		} else if (this.mobileView) {
-			return;
 		} else {
-			// Set default
 			localStorage.removeItem(WALLPAPER_KEY);
-			this.setWallpaper(null, null, null, false);
 		}
 
 		api.onPageChange((url, title) => {
@@ -65,7 +78,7 @@ class MbnThemeWallpaper {
 		}
 		try {
 			let wp = JSON.parse(data);
-			this.setWallpaper(wp.wallpaper, wp.alpha, wp.contentAlpha, wp.mobile);
+			this.wallpaper = {...this.WALLPAPER_DEFAULT, ...wp};
 		} catch(e) {
 			localStorage.removeItem(WALLPAPER_KEY);
 		}
@@ -75,7 +88,8 @@ class MbnThemeWallpaper {
 		if (!currentUser) {
 			return; 
 		}
-		this.api.container.lookup('store:main').find('user', currentUser.username).then((user) => {
+		console.log(this.site);
+		this.api.container.lookup('service:store').find('user', currentUser.username).then((user) => {
 			let wp = {
 				wallpaper: user.user_fields[settings.wallpaper_user_field] || '',
 				alpha: this.toPct(user.user_fields[settings.wallpaper_alpha_user_field]),
@@ -83,7 +97,10 @@ class MbnThemeWallpaper {
 				onMobile: user.user_fields[settings.mobile_wallpaper_user_field] || false
 			};
 			localStorage.setItem(WALLPAPER_KEY, JSON.stringify(wp));
-			this.setWallpaper(wp.wallpaper, wp.alpha, wp.contentAlpha, wp.onMobile);
+			this.wallpaper = {...this.WALLPAPER_DEFAULT, ...wp};
+			if (this.initialized) {
+				this.updateWallpaper();
+			}
 		});
 	}
 
@@ -97,14 +114,14 @@ class MbnThemeWallpaper {
 		return null;
 	}
 
-	setWallpaper(wallpaper, wallpaperAlpha, contentAlpha, onMobile) {
-		if (this.mobileView && !onMobile) {
+	updateWallpaper() {
+		if (this.site.mobileView && !this.wallpaper.onMobile) {
 			return;
 		}
-		console.log('wallpaper set to:', wallpaper, wallpaperAlpha, contentAlpha);
-		this.alterWallpaper(wallpaper);
-		this.alterWallpaperAlpha(wallpaperAlpha);
-		this.alterContentAlpha(contentAlpha);
+		console.log('wallpaper set to:', this.wallpaper);
+		this.alterWallpaper(this.wallpaper.wallpaper);
+		this.alterWallpaperAlpha(this.wallpaper.wallpaperAlpha);
+		this.alterContentAlpha(this.wallpaper.contentAlpha);
 	}
 
 	alterWallpaper(wallpaper) {
