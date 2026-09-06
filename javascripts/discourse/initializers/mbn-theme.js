@@ -74,21 +74,23 @@ class MbnThemeWallpaper {
 	loadLocalStorage() {
 		let data = localStorage.getItem(WALLPAPER_KEY);
 		if (!data) {
-			return;
+			return false;
 		}
 		try {
 			let wp = JSON.parse(data);
 			this.wallpaper = {...this.WALLPAPER_DEFAULT, ...wp};
+			return true;
 		} catch(e) {
 			localStorage.removeItem(WALLPAPER_KEY);
 		}
+		return false;
 	}
 
 	loadUserSettings(currentUser) {
 		if (!currentUser) {
 			return; 
 		}
-		this.api.container.lookup('service:store').find('user', currentUser.username).then((user) => {
+		const processSettings = (user) => {
 			let wp = {
 				wallpaper: user.user_fields[settings.wallpaper_user_field] || '',
 				alpha: this.toPct(user.user_fields[settings.wallpaper_alpha_user_field]),
@@ -100,7 +102,12 @@ class MbnThemeWallpaper {
 			if (this.initialized) {
 				this.updateWallpaper();
 			}
-		});
+		}
+		if (currentUser.user_fields === undefined) {
+			currentUser.findDetails().then(processSettings);
+		} else {
+			processSettings(currentUser);
+		}
 	}
 
 	toPct(value) {
