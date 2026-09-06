@@ -7,7 +7,7 @@ const WALLPAPER_KEY = 'mbn_theme_wallpaper';
 
 class MbnThemeWallpaper {
 	WALLPAPER_DEFAULT = {
-		wallpaper: null,
+		wallpaper: '',
 		alpha: null,
 		contentAlpha: null,
 		onMobile: false
@@ -22,7 +22,7 @@ class MbnThemeWallpaper {
 		setOwner(this, owner);
 		this.api = api;
 		this.styleRoot = document.body.parentElement.style;
-		this.site = api.container.lookup("service:site");
+		this.site = api.container.lookup('service:site');
 		this.initialized = false;
 
 		schedule("actions", () => {
@@ -88,7 +88,6 @@ class MbnThemeWallpaper {
 		if (!currentUser) {
 			return; 
 		}
-		console.log(this.site);
 		this.api.container.lookup('service:store').find('user', currentUser.username).then((user) => {
 			let wp = {
 				wallpaper: user.user_fields[settings.wallpaper_user_field] || '',
@@ -105,7 +104,7 @@ class MbnThemeWallpaper {
 	}
 
 	toPct(value) {
-		if (typeof value === "string") {
+		if (typeof value === 'string') {
 			value = parseInt(value);
 			if (!isNaN(value)) {
 				return value / 100;
@@ -118,6 +117,11 @@ class MbnThemeWallpaper {
 		if (this.site.mobileView && !this.wallpaper.onMobile) {
 			return;
 		}
+		const currentJson = JSON.stringify(this.wallpaper);
+		if (this.previousWallpaper === currentJson) {
+			return;
+		}
+		this.previousWallpaper = currentJson;
 		console.log('wallpaper set to:', this.wallpaper);
 		this.alterWallpaper(this.wallpaper.wallpaper);
 		this.alterWallpaperAlpha(this.wallpaper.wallpaperAlpha);
